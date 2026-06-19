@@ -54,26 +54,30 @@ public class ReporteController {
     }
 
     /**
-     * Exporta el listado de accesos filtrado a formato Excel (.xlsx).
+     * Exporta el listado de accesos filtrado al formato solicitado (Excel por defecto, o PDF).
      */
     @GetMapping("/exportar")
     @Operation(
-            summary = "Exportar reporte de accesos a Excel",
-            description = "Genera y descarga un archivo Excel (.xlsx) con los accesos vehiculares filtrados. Requiere rol COORDINADOR_SEGURIDAD."
+            summary = "Exportar reporte de accesos",
+            description = "Genera y descarga un archivo en el formato solicitado (Excel '.xlsx' o PDF '.pdf'). Requiere rol COORDINADOR_SEGURIDAD."
     )
-    public ResponseEntity<byte[]> exportarExcel(ReporteAccesoFiltroRequest filtro) {
-        byte[] excelBytes = service.exportarExcel(filtro);
+    public ResponseEntity<byte[]> exportarReporte(
+            ReporteAccesoFiltroRequest filtro,
+            @org.springframework.web.bind.annotation.RequestParam(value = "formato", defaultValue = "excel") String formato) {
+        
+        byte[] bytes = service.exportarReporte(filtro, formato);
+        com.estaciona.api.modules.reportes.strategy.ExportacionFormatoStrategy estrategia = service.obtenerEstrategia(formato);
 
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-        String filename = "reporte-accesos-" + timestamp + ".xlsx";
+        String filename = "reporte-accesos-" + timestamp + estrategia.getExtensionArchivo();
 
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        headers.setContentType(MediaType.parseMediaType(estrategia.getContentType()));
         headers.setContentDisposition(org.springframework.http.ContentDisposition.builder("attachment").filename(filename).build());
         headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
 
         return ResponseEntity.ok()
                 .headers(headers)
-                .body(excelBytes);
+                .body(bytes);
     }
 }
