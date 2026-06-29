@@ -75,7 +75,6 @@ public class GlobalExceptionHandler {
         return new ApiError(409, "CONFLICT", "Ya existe un registro con los datos proporcionados.", req.getRequestURI());
     }
 
-    // Catch-all para errores no previstos
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ApiError handleGeneric(Exception ex, HttpServletRequest req) {

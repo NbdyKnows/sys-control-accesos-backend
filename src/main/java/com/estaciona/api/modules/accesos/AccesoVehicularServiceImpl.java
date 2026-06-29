@@ -2,10 +2,14 @@ package com.estaciona.api.modules.accesos;
 
 import com.estaciona.api.common.exception.DuplicateResourceException;
 import com.estaciona.api.common.exception.ResourceNotFoundException;
+import com.estaciona.api.modules.accesos.dto.AccesoVehicularFiltroRequest;
+import com.estaciona.api.modules.accesos.dto.AccesoVehicularHistorialProjection;
 import com.estaciona.api.modules.accesos.dto.AccesoVehicularRequest;
 import com.estaciona.api.modules.accesos.dto.AccesoVehicularResponse;
 import com.estaciona.api.modules.accesos.entity.AccesoVehicular;
 import com.estaciona.api.modules.accesos.validation.AccesoVehicularValidationStrategy;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.estaciona.api.modules.usuarios.UsuarioRepository;
 import com.estaciona.api.modules.usuarios.entity.Usuario;
 import com.estaciona.api.modules.vehiculos.VehiculoRepository;
@@ -115,6 +119,57 @@ public class AccesoVehicularServiceImpl implements AccesoVehicularService {
         AccesoVehicular accesoActualizado = accesoVehicularRepository.save(acceso);
 
         return toResponse(accesoActualizado);
+    }
+
+    private record AccesoVehicularHistorialProjectionImpl(
+            UUID id,
+            String placa,
+            String tipoVehiculo,
+            String marcaModelo,
+            String propietarioNombre,
+            String zonaNombre,
+            String campusNombre,
+            String guardiaEntradaNombre,
+            String guardiaSalidaNombre,
+            OffsetDateTime horaIngreso,
+            OffsetDateTime horaSalida,
+            String estado
+    ) implements AccesoVehicularHistorialProjection {
+        @Override public UUID getId() { return id; }
+        @Override public String getPlaca() { return placa; }
+        @Override public String getTipoVehiculo() { return tipoVehiculo; }
+        @Override public String getMarcaModelo() { return marcaModelo; }
+        @Override public String getPropietarioNombre() { return propietarioNombre; }
+        @Override public String getZonaNombre() { return zonaNombre; }
+        @Override public String getCampusNombre() { return campusNombre; }
+        @Override public String getGuardiaEntradaNombre() { return guardiaEntradaNombre; }
+        @Override public String getGuardiaSalidaNombre() { return guardiaSalidaNombre; }
+        @Override public OffsetDateTime getHoraIngreso() { return horaIngreso; }
+        @Override public OffsetDateTime getHoraSalida() { return horaSalida; }
+        @Override public String getEstado() { return estado; }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AccesoVehicularHistorialProjection> consultarHistorial(
+            AccesoVehicularFiltroRequest filtro, Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<AccesoVehicular> spec = 
+                com.estaciona.api.modules.accesos.spec.AccesoVehicularHistorialSpecifications.construir(filtro);
+        Page<AccesoVehicular> accesos = accesoVehicularRepository.findAll(spec, pageable);
+        return accesos.map(acceso -> new AccesoVehicularHistorialProjectionImpl(
+                acceso.getId(),
+                acceso.getVehiculo().getPlaca(),
+                acceso.getVehiculo().getTipo(),
+                acceso.getVehiculo().getMarcaModelo(),
+                acceso.getUsuario().getNombreCompleto(),
+                acceso.getZona().getNombre(),
+                acceso.getZona().getCampus().getNombre(),
+                acceso.getGuardiaEntrada().getNombreCompleto(),
+                acceso.getGuardiaSalida() != null ? acceso.getGuardiaSalida().getNombreCompleto() : null,
+                acceso.getHoraIngreso(),
+                acceso.getHoraSalida(),
+                acceso.getEstado()
+        ));
     }
 
     /** Mapeo manual de AccesoVehicular a AccesoVehicularResponse. */

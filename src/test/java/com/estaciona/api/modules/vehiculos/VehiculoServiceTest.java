@@ -7,7 +7,9 @@ import com.estaciona.api.modules.usuarios.UsuarioRepository;
 import com.estaciona.api.modules.usuarios.entity.Usuario;
 import com.estaciona.api.modules.vehiculos.dto.VehiculoRequest;
 import com.estaciona.api.modules.vehiculos.dto.VehiculoResponse;
+import com.estaciona.api.modules.vehiculos.dto.VehiculoUpdateRequest;
 import com.estaciona.api.modules.vehiculos.entity.Vehiculo;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,12 @@ class VehiculoServiceTest {
 
     @Mock
     private VehiculoFactory vehiculoFactory;
+
+    @Mock
+    private com.estaciona.api.modules.accesos.AccesoVehicularRepository accesoRepository;
+
+    @Mock
+    private List<com.estaciona.api.modules.vehiculos.eliminacion.VehiculoEliminacionValidationStrategy> eliminacionStrategies;
 
     @InjectMocks
     private VehiculoServiceImpl vehiculoService;
@@ -202,5 +210,48 @@ class VehiculoServiceTest {
         assertThatThrownBy(() -> vehiculoService.buscarPorPlaca("ABC123"))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("Vehículo no encontrado con placa: ABC123");
+    }
+
+    @Test
+    @DisplayName("debe_actualizar_vehiculo_exitosamente")
+    void debe_actualizar_vehiculo_exitosamente() {
+        // Arrange
+        UUID vehiculoId = vehiculoBuilt.getId();
+        VehiculoUpdateRequest updateRequest = new VehiculoUpdateRequest("auto", "Toyota Corolla Modificado", "Rojo");
+
+        when(vehiculoRepository.findById(vehiculoId)).thenReturn(Optional.of(vehiculoBuilt));
+        when(vehiculoRepository.save(any(Vehiculo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        java.util.Iterator<com.estaciona.api.modules.vehiculos.eliminacion.VehiculoEliminacionValidationStrategy> mockIterator = mock(java.util.Iterator.class);
+        when(mockIterator.hasNext()).thenReturn(false);
+        when(eliminacionStrategies.iterator()).thenReturn(mockIterator);
+
+        // Act
+        VehiculoResponse response = vehiculoService.actualizarVehiculo(vehiculoId, usuarioId, updateRequest);
+
+        // Assert
+        assertThat(response.marcaModelo()).isEqualTo("Toyota Corolla Modificado");
+        assertThat(response.color()).isEqualTo("Rojo");
+        verify(vehiculoRepository, times(1)).save(vehiculoBuilt);
+    }
+
+    @Test
+    @DisplayName("debe_eliminar_vehiculo_exitosamente")
+    void debe_eliminar_vehiculo_exitosamente() {
+        // Arrange
+        UUID vehiculoId = vehiculoBuilt.getId();
+        when(vehiculoRepository.findById(vehiculoId)).thenReturn(Optional.of(vehiculoBuilt));
+        when(vehiculoRepository.save(any(Vehiculo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        java.util.Iterator<com.estaciona.api.modules.vehiculos.eliminacion.VehiculoEliminacionValidationStrategy> mockIterator = mock(java.util.Iterator.class);
+        when(mockIterator.hasNext()).thenReturn(false);
+        when(eliminacionStrategies.iterator()).thenReturn(mockIterator);
+
+        // Act
+        vehiculoService.eliminarVehiculo(vehiculoId, usuarioId);
+
+        // Assert
+        assertThat(vehiculoBuilt.isEnabled()).isFalse();
+        verify(vehiculoRepository, times(1)).save(vehiculoBuilt);
     }
 }
